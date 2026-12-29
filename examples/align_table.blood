@@ -1,0 +1,48 @@
+namespace unicode_width.examples.align_table
+
+/// Align a small table whose cells mix English, Bangla, CJK and
+/// emoji, padding by displayed width instead of byte or
+/// codepoint count. All data is fake. This package declares
+/// `caps: []`, so the example prints with `dbg` instead of stdio.
+/// Run: blood run unicode_width.examples.align_table.main
+fn pad(s: str, columns: u64) -> str {
+    let out = s.clone()
+    let width = unicode_width.str_width(s)
+    if width < columns {
+        for _i in 0..(columns - width) {
+            out.push(" ")
+        }
+    }
+    out
+}
+
+fn row(city: str, item: str, status: str) -> str {
+    let out = "| "
+    out.push(pad(city, 10))
+    out.push(" | ")
+    out.push(pad(item, 12))
+    out.push(" | ")
+    out.push(pad(status, 8))
+    out.push(" |")
+    out
+}
+
+pub fn main() {
+    let _ = dbg(row("City", "Item", "Status"))
+    let _ = dbg(row("Dhaka", "ঢাকা", "🇧🇩 ok"))
+    let _ = dbg(row("Beijing", "你好世界", "👩‍🔬 lab"))
+    let _ = dbg(row("Tokyo", "ｈｅｌｌｏ", "1️⃣ first"))
+    let _ = dbg(row("Seoul", "한글", "☀️ sunny"))
+    let _ = dbg(row("Cafe", "café", "❤️ hot"))
+
+    // The widths behind the padding, including CJK-ambiguous.
+    let samples = ["hello", "ঢাকা", "বাংলাদেশ", "你好", "👨‍👩‍👧‍👦", "🇧🇩", "·"]
+    for i in 0..samples.len() {
+        let s = samples[i]
+        let _ = dbg("${s}: width=${unicode_width.str_width(s)} cjk=${unicode_width.str_width_cjk(s)}")
+    }
+    let _ = dbg("char U+4F60: ${unicode_width.char_width(0x4F60)}")
+    let _ = dbg("char U+000A: ${unicode_width.char_width(0x0A)}")
+    let _ = dbg("char U+00B7 cjk: ${unicode_width.char_width_cjk(0xB7)}")
+    let _ = dbg("unicode version: ${unicode_width.unicode_version()}")
+}

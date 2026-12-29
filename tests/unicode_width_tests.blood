@@ -1,0 +1,397 @@
+namespace unicode_width.tests
+
+// Test vectors ported from the Rust unicode-width 0.2.3 test
+// suite (MIT OR Apache-2.0, see README attribution), plus Bangla
+// text and API edge cases of our own. Every check asserts both
+// the non-CJK and CJK widths, like the Rust assert_width macro.
+
+fn w(s: str, expected: u64, expected_cjk: u64) -> bool {
+    unicode_width.str_width(s) == expected
+        && unicode_width.str_width_cjk(s) == expected_cjk
+}
+
+fn cw(cp: u64, expected: Option<u64>, expected_cjk: Option<u64>) -> bool {
+    unicode_width.char_width(cp) == expected
+        && unicode_width.char_width_cjk(cp) == expected_cjk
+}
+
+test "unicode version" {
+    assert unicode_width.unicode_version() == (18, 0, 0)
+}
+
+test "basic strings" {
+    assert w("", 0, 0)
+    assert w("hello", 5, 5)
+    assert w("ｈｅｌｌｏ", 10, 10)
+    assert w("Ｈｅｌｌｏ, ｗｏｒｌｄ!", 23, 23)
+    assert w("\0\0\0\u{1}\u{1}", 5, 5)
+    assert w("\u{2081}\u{2082}\u{2083}\u{2084}", 4, 8)
+    assert w("ﾊﾟｸﾞ", 4, 4)
+    assert w("你好世界", 8, 8)
+    assert w("한글", 4, 4)
+}
+
+test "bangla text" {
+    // Widths verified against Rust unicode-width 0.2.3. Bangla
+    // vowel signs are mostly zero-width here; pre-base signs
+    // like ি count 1, so this is a column estimate, not exact
+    // shaped rendering (same caveat as the Rust crate).
+    assert w("ক", 1, 1)
+    assert w("কা", 1, 1)
+    assert w("কি", 2, 2)
+    assert w("কী", 2, 2)
+    assert w("কু", 1, 1)
+    assert w("কে", 2, 2)
+    assert w("কো", 2, 2)
+    assert w("ক্ষ", 2, 2)
+    assert w("ঢাকা", 2, 2)
+    assert w("বাংলা", 3, 3)
+    assert w("আমি", 3, 3)
+    assert w("বাংলাদেশ", 6, 6)
+    assert w("ঢাকা, বাংলাদেশ", 10, 10)
+    assert w("ধন্যবাদ", 5, 5)
+    assert cw(0x0995, .Some(1), .Some(1))
+    assert cw(0x09BE, .Some(0), .Some(0))
+    assert cw(0x09CB, .Some(1), .Some(1))
+}
+
+test "single characters" {
+    assert cw(0x68, .Some(1), .Some(1))
+    assert cw(0xFF48, .Some(2), .Some(2))
+    assert cw(0x00, .None, .None)
+    assert cw(0x01, .None, .None)
+    assert cw(0x0A, .None, .None)
+    assert cw(0x0D, .None, .None)
+    assert cw(0x1F, .None, .None)
+    assert cw(0x7F, .None, .None)
+    assert cw(0x80, .None, .None)
+    assert cw(0x9F, .None, .None)
+    assert cw(0xA0, .Some(1), .Some(1))
+    assert cw(0x2081, .Some(1), .Some(2))
+    assert cw(0x00AD, .Some(0), .Some(0))
+    assert cw(0x1160, .Some(0), .Some(0))
+    assert cw(0x00A1, .Some(1), .Some(2))
+    assert cw(0x0300, .Some(0), .Some(0))
+    assert cw(0xFF9E, .Some(1), .Some(1))
+    assert cw(0xFF9F, .Some(1), .Some(1))
+    assert cw(0x1F971, .Some(2), .Some(2))
+    assert cw(0x1F600, .Some(2), .Some(2))
+    assert cw(0x200D, .Some(0), .Some(0))
+    assert cw(0xFE0F, .Some(0), .Some(0))
+    // Not scalar values: Rust char cannot hold these.
+    assert cw(0xD800, .None, .None)
+    assert cw(0xDFFF, .None, .None)
+    assert cw(0x110000, .None, .None)
+}
+
+test "default ignorable and marks" {
+    assert cw(0x1160, .Some(0), .Some(0))
+    assert cw(0x3164, .Some(0), .Some(0))
+    assert cw(0xFFA0, .Some(0), .Some(0))
+    assert cw(0xE0000, .Some(0), .Some(0))
+    assert cw(0x0301, .Some(0), .Some(0))
+    assert cw(0x20DD, .Some(0), .Some(0))
+    assert cw(0xA8FA, .Some(0), .Some(0))
+    assert w("e\u{301}", 1, 1)
+    assert w("é", 1, 1)
+    assert w("\u{AD}", 0, 0)
+    assert w("a\u{AD}b", 2, 2)
+    assert w("\u{200B}", 0, 0)
+    assert w("\u{FEFF}", 0, 0)
+}
+
+test "ambiguous width" {
+    assert w("\u{B7}", 1, 2)
+    assert w("\u{387}", 1, 2)
+    assert w("\u{A8}", 1, 1)
+    assert w("\u{2C9}", 1, 1)
+    assert w("\u{24EA}", 1, 2)
+    assert w("\u{2616}", 1, 2)
+    assert w("\u{2780}", 1, 2)
+    assert w("“𘀀”", 4, 6)
+}
+
+test "hangul jamo" {
+    assert cw(0x1100, .Some(2), .Some(2))
+    assert cw(0xA97C, .Some(2), .Some(2))
+    assert cw(0x115F, .Some(2), .Some(2))
+    assert cw(0x1160, .Some(0), .Some(0))
+    assert cw(0xD7C6, .Some(0), .Some(0))
+    assert cw(0x11A8, .Some(0), .Some(0))
+    assert cw(0xD7FB, .Some(0), .Some(0))
+}
+
+test "prepended concatenation marks and prepend" {
+    assert cw(0x0600, .Some(1), .Some(1))
+    assert cw(0x0604, .Some(1), .Some(1))
+    assert cw(0x06DD, .Some(1), .Some(1))
+    assert cw(0x110BD, .Some(1), .Some(1))
+    assert cw(0x0605, .Some(0), .Some(0))
+    assert cw(0x070F, .Some(0), .Some(0))
+    assert cw(0x0890, .Some(0), .Some(0))
+    assert cw(0x0891, .Some(0), .Some(0))
+    assert cw(0x08E2, .Some(0), .Some(0))
+    assert w("ൎഉ", 1, 1)
+    assert w("\u{11A89}", 0, 0)
+    assert cw(0xFFF9, .Some(1), .Some(1))
+    assert cw(0x13430, .Some(1), .Some(1))
+}
+
+test "control characters in strings" {
+    assert cw(0x2028, .Some(1), .Some(1))
+    assert cw(0x2029, .Some(1), .Some(1))
+    assert w("\r", 1, 1)
+    assert w("\n", 1, 1)
+    assert w("\r\n", 1, 1)
+    assert w("\0", 1, 1)
+    assert w("\t", 1, 1)
+    assert w("1\t2\r\n3\u{85}4", 7, 7)
+    assert w("\r\u{FE0F}\n", 2, 2)
+    assert w("\r\u{200D}\n", 2, 2)
+}
+
+test "emoji basics and modifiers" {
+    assert w("👩", 2, 2)
+    assert w("🔬", 2, 2)
+    assert w("👩‍🔬", 2, 2)
+    assert w("\u{1F46A}", 2, 2)
+    assert w("\u{1F3FB}", 2, 2)
+    assert w("\u{1F46A}\u{1F3FB}", 2, 2)
+    assert w("👍🏽", 2, 2)
+    assert w("\u{1F46A}\u{200D}\u{200D}\u{1F3FB}", 4, 4)
+}
+
+test "emoji presentation sequences" {
+    assert w("\u{23}\u{FE0F}", 2, 2)
+    assert w("a\u{23}\u{FE0F}a", 4, 4)
+    assert w("\u{23}a\u{FE0F}", 2, 2)
+    assert w("a\u{FE0F}", 1, 1)
+    assert w("\u{23}\u{23}\u{FE0F}a", 4, 4)
+    assert w("\u{2A}\u{FE0F}", 2, 2)
+    assert w("\u{23F9}\u{FE0F}", 2, 2)
+    assert w("\u{24C2}\u{FE0F}", 2, 2)
+    assert w("\u{1F6F3}\u{FE0F}", 2, 2)
+    assert w("\u{1F700}\u{FE0F}", 1, 1)
+    assert w("\u{2A}\u{301}\u{FE0F}", 1, 1)
+    assert w("\u{2A}\u{200D}\u{FE0F}", 1, 1)
+    assert w("\u{2A}\u{FE0E}\u{FE0F}", 1, 1)
+    assert w("☀️", 2, 2)
+    assert w("❤️", 2, 2)
+}
+
+test "text presentation sequences" {
+    assert cw(0x2648, .Some(2), .Some(2))
+    assert w("\u{2648}\u{FE0E}", 1, 2)
+    assert w("\u{2648}\u{FE0E}\u{FE0F}", 1, 2)
+    assert w("\u{2648}\u{FE0F}\u{FE0E}", 2, 2)
+    assert w("\u{1F21A}\u{FE0E}", 2, 2)
+    assert w("\u{301}\u{FE0E}", 0, 0)
+    assert w("a\u{FE0E}", 1, 1)
+    assert w("𘀀\u{FE0E}", 2, 2)
+    assert w("\u{2648}\u{301}\u{FE0E}", 2, 2)
+    assert w("\u{2648}\u{200D}\u{FE0E}", 2, 2)
+    assert w("☀︎", 1, 1)
+}
+
+test "variation selectors 1 2 3 on quotes" {
+    assert cw(0xFE00, .Some(0), .Some(0))
+    assert cw(0xFE01, .Some(0), .Some(0))
+    assert cw(0xFE02, .Some(0), .Some(0))
+    assert cw(0x201C, .Some(1), .Some(2))
+    assert w("\u{201C}\u{FE00}", 1, 1)
+    assert w("\u{201C}\u{FE00}\u{FE01}", 1, 1)
+    assert w("\u{201C}\u{FE01}", 2, 2)
+    assert w("\u{201C}\u{FE01}\u{FE00}", 2, 2)
+    assert w("\u{201C}\u{FE02}", 1, 1)
+    assert w("\u{201C}\u{FE02}\u{FE01}", 1, 1)
+    assert w("\u{2018}\u{FE01}", 2, 2)
+    assert w("a\u{FE00}", 1, 1)
+    assert w("a\u{FE01}", 1, 1)
+}
+
+test "solidus overlay cjk" {
+    assert w("<\u{338}", 1, 2)
+    assert w("=\u{338}", 1, 2)
+    assert w(">\u{338}", 1, 2)
+    assert w("=\u{301}\u{338}", 1, 2)
+    assert w("=\u{338}\u{301}", 1, 2)
+    assert w("=\u{FE0F}\u{338}", 1, 2)
+    assert w("#\u{FE0F}\u{338}", 2, 2)
+    assert w("#\u{338}\u{FE0F}", 1, 1)
+    assert w("\u{6B8}\u{338}\u{627}", 1, 1)
+    assert w("\u{6B8}\u{338}\u{FE0E}\u{627}", 1, 1)
+    assert w("\u{6B8}\u{FE0F}\u{338}\u{627}", 1, 1)
+    assert w("=\u{338}\u{627}", 2, 3)
+}
+
+test "devanagari known limits" {
+    assert w("क", 1, 1)
+    assert w("ष", 1, 1)
+    assert w("क्ष", 2, 2)
+}
+
+test "lisu tones" {
+    assert w("ꓪꓹ", 2, 2)
+    assert w("ꓪꓹꓼ", 2, 2)
+    assert w("ꓪꓹ\u{FE0F}ꓼ", 2, 2)
+    assert w("ꓪꓹ\u{200D}ꓼ", 2, 2)
+    assert w("ꓪꓹꓼ\u{FE0F}", 2, 2)
+    assert w("ꓪꓹ\u{301}ꓼ", 3, 3)
+    assert w("ꓪꓹꓹ", 3, 3)
+    assert w("ꓪꓼꓼ", 3, 3)
+    assert w("\u{A4F8}\u{A4FC}", 1, 1)
+    assert w("\u{A4FC}\u{A4F8}", 2, 2)
+}
+
+test "hebrew alef lamed" {
+    assert w("\u{5D0}\u{5DC}", 2, 2)
+    assert w("\u{5D0}\u{200D}\u{5DC}", 1, 1)
+    assert w("\u{5D0}\u{200D}\u{200D}\u{200D}\u{5DC}", 1, 1)
+    assert w("\u{5D0}\u{5D0}\u{200D}\u{5DC}", 2, 2)
+    assert w("\u{5D0}\u{FE0F}\u{200D}\u{FE0F}\u{5DC}\u{FE0F}", 1, 1)
+    assert w("\u{5D0}\u{FE0E}\u{200D}\u{FE0E}\u{5DC}\u{FE0E}", 1, 1)
+}
+
+test "arabic lam alef" {
+    assert w("\u{644}\u{623}", 1, 1)
+    assert w("\u{644}\u{627}", 1, 1)
+    assert w("\u{6B8}\u{627}", 1, 1)
+    assert w("\u{644}\u{65F}\u{65E}\u{627}", 1, 1)
+    assert w("\u{6B8}\u{FE0E}\u{627}", 1, 1)
+    assert w("\u{6B8}\u{FE0F}\u{627}", 1, 1)
+    assert w("\u{6B8}\u{17B5}\u{627}", 1, 1)
+    assert w("\u{644}\u{644}\u{627}", 2, 2)
+    assert w("\u{644}\u{200D}\u{627}", 2, 2)
+    assert w("\u{644}\u{1E94B}\u{627}", 3, 3)
+}
+
+test "buginese ligature" {
+    assert w("\u{1A15}\u{1A17}\u{200D}\u{1A10}", 1, 1)
+    assert w("\u{1A15}\u{1A17}\u{200D}\u{200D}\u{1A10}", 1, 1)
+    assert w("\u{1A15}\u{FE0E}\u{1A17}\u{200D}", 1, 1)
+    assert w("\u{1A15}\u{1A15}\u{1A17}\u{200D}\u{1A10}", 2, 2)
+    assert w("\u{1A15}\u{1A17}\u{1A10}", 2, 2)
+    assert w("\u{1A15}\u{200D}\u{1A10}", 2, 2)
+    assert w("\u{1A15}\u{1A17}\u{1A17}\u{200D}\u{1A10}", 2, 2)
+}
+
+test "tifinagh biconsonants" {
+    assert w("\u{2D4F}\u{200D}\u{2D3E}", 1, 1)
+    assert w("\u{2D4F}\u{2D7F}\u{2D3E}", 1, 1)
+    assert w("\u{2D4F}\u{FE0F}\u{200D}\u{2D7F}\u{FE0E}\u{200D}\u{17B5}\u{2D3E}", 1, 1)
+    assert w("\u{2D4F}\u{301}\u{2D7F}\u{2D3E}", 3, 3)
+    assert w("\u{2D4F}\u{301}\u{200D}\u{2D3E}", 2, 2)
+    assert w("\u{2D4F}\u{2D3E}", 2, 2)
+    assert w("\u{2D4F}\u{2D7F}\u{2D7F}\u{2D3E}", 4, 4)
+    assert w("\u{2D7F}\u{2D3E}", 2, 2)
+    assert w("\u{2D66}\u{2D7F}\u{2D3E}", 3, 3)
+}
+
+test "old turkic ligature" {
+    assert w("\u{10C32}\u{10C03}", 2, 2)
+    assert w("\u{10C32}\u{200D}\u{10C03}", 1, 1)
+    assert w("\u{10C32}\u{FE0F}\u{200D}\u{FE0E}\u{10C03}", 1, 1)
+    assert w("\u{10C32}\u{2D7F}\u{10C03}", 3, 3)
+    assert w("\u{10C32}\u{301}\u{200D}\u{10C03}", 2, 2)
+    assert w("\u{10C03}\u{200D}\u{10C32}", 2, 2)
+}
+
+test "khmer coeng and specials" {
+    assert w("លង", 2, 2)
+    assert w("ល្ង", 1, 1)
+    assert w("\u{17D2}\u{1780}", 0, 0)
+    assert w("\u{17D2}\u{200D}\u{200D}\u{1780}", 0, 0)
+    assert w("\u{17D2}a", 1, 1)
+    assert w("\u{17A4}", 2, 2)
+    assert w("\u{17A2}\u{17A6}", 2, 2)
+    assert w("\u{17D8}", 3, 3)
+    assert cw(0x17D8, .Some(3), .Some(3))
+    assert w("\u{17D4}\u{179B}\u{17D4}", 3, 3)
+}
+
+test "emoji zwj sequences" {
+    assert w("🧑‍🤝‍🧑", 2, 2)
+    assert w("👨‍👩‍👧‍👦", 2, 2)
+    assert w("🏳️‍🌈", 2, 2)
+    assert w("🇮🇱🕊️🇵🇸", 6, 6)
+    assert w("🇵🇸\u{200D}🕊️\u{200D}🇮🇱", 2, 2)
+    assert w("🇮🇱\u{200D}🕊️\u{200D}\u{200D}🇵🇸", 4, 4)
+    assert w("a\u{200D}a", 2, 2)
+    assert w("👪\u{200D}a", 3, 3)
+}
+
+test "regional indicator flags" {
+    assert w("🇧🇩", 2, 2)
+    assert w("\u{1F1E6}", 1, 1)
+    assert w("\u{1F1E6}\u{1F1E6}\u{1F1E6}", 3, 3)
+    assert w("🇦🇦\u{200D}🇦🇦", 2, 2)
+    assert w("🇦🇦\u{200D}🇦🇦🇦", 3, 3)
+    assert w("🇦🇦\u{200D}\u{200D}🇦🇦", 4, 4)
+    assert w("🇦🇦\u{200D}🇦\u{200D}🇦🇦", 5, 5)
+    assert w("🇦🇦\u{200D}🇦🇦\u{200D}🇦🇦", 2, 2)
+    assert w("🇦🇦\u{200D}🇦🇦🇦🇦\u{200D}🇦🇦", 4, 4)
+    assert w("🇦👪\u{200D}🏿", 3, 3)
+}
+
+test "keycap sequences" {
+    assert w("1️⃣", 2, 2)
+    assert w("#️⃣", 2, 2)
+    assert w("*\u{FE0F}", 2, 2)
+    assert w("*\u{20E3}", 1, 1)
+    assert w("*️⃣", 2, 2)
+    assert w("*\u{20E3}\u{FE0F}", 1, 1)
+    assert w("*️⃣\u{200D}👪", 2, 2)
+    assert w("*\u{20E3}\u{FE0F}\u{200D}👪", 3, 3)
+    assert w("*\u{20E3}\u{200D}👪", 3, 3)
+    assert w("*\u{FE0F}\u{200D}👪", 2, 2)
+    assert w("*️⃣\u{20E3}\u{200D}👪", 4, 4)
+}
+
+test "emoji tag sequences" {
+    assert w("🏴󠁧󠁢󠁷󠁬󠁳󠁿", 2, 2)
+    assert w("🏴󠁧󠁢󠁥󠁮󠁧󠁿\u{200D}🏴󠁧󠁢󠁳󠁣󠁴󠁿\u{200D}🏴󠁧󠁢󠁷󠁬󠁳󠁿", 2, 2)
+    assert w("\u{E0031}", 0, 0)
+    assert w("\u{E007F}", 0, 0)
+    assert w("🏴\u{200D}Ⓜ️", 2, 2)
+    assert w("🏴\u{E0031}\u{200D}Ⓜ️", 4, 4)
+    assert w("🏴\u{E0031}\u{E0031}\u{E0031}\u{E007F}\u{200D}Ⓜ️", 2, 2)
+    assert w("🏴\u{E0063}\u{E0063}\u{E0063}\u{E007F}\u{200D}Ⓜ️", 2, 2)
+    assert w("a\u{200D}🏴󠁧󠁢󠁷󠁬󠁳󠁿", 3, 3)
+}
+
+test "char and str agree on samples" {
+    // Rust checks this for every scalar; here a spread of blocks.
+    assert w("a", 1, 1)
+    assert w("\u{0}", 1, 1)
+    assert w("\u{7F}", 1, 1)
+    assert w("\u{A0}", 1, 1)
+    assert w("\u{301}", 0, 0)
+    assert w("\u{4F60}", 2, 2)
+    assert w("\u{1F600}", 2, 2)
+    assert w("\u{10FFFF}", 1, 1)
+}
+
+test "every scalar char width checksum" {
+    // Exhaustive regression lock over all 1,112,064 scalar
+    // values. Expected sums were produced by running the Rust
+    // unicode-width 0.2.3 crate itself over the same loop:
+    // sum += (cp + 1) * (width_or_99 + 1), likewise for CJK.
+    let sum: u64 = 0
+    let sum_cjk: u64 = 0
+    let none_count: u64 = 0
+    for cp in 0..=0x10FFFF {
+        if cp >= 0xD800 && cp <= 0xDFFF {
+            continue
+        }
+        let w = unicode_width.char_width(cp) ?? 99
+        let wc = unicode_width.char_width_cjk(cp) ?? 99
+        if unicode_width.char_width(cp) is .None {
+            none_count = none_count + 1
+        }
+        sum = sum + (cp + 1) * (w + 1)
+        sum_cjk = sum_cjk + (cp + 1) * (wc + 1)
+    }
+    assert sum == 1265430443738
+    assert sum_cjk == 1403277491797
+    assert none_count == 65
+}

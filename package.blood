@@ -1,0 +1,7 @@
+/// Displayed width of Unicode characters and strings for Blood, ported from the Rust unicode-width crate 0.2.3 (Unicode 18.0.0): East Asian wide/fullwidth, combining marks, emoji ZWJ/flag/keycap sequences, script ligatures, ambiguous CJK variants. Pure Blood, no capabilities.
+Package {
+    name: "unicode_width"
+    version: "0.1.0"
+    caps: []
+    toolchain: "0.0.26"
+}

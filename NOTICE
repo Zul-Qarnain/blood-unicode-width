@@ -1,0 +1,22 @@
+blood-unicode-width
+Copyright (c) 2026 Mohammad Shihab Hossain
+Licensed under the MIT License; see LICENSE.
+
+This package is an independent Blood implementation of the
+behaviour of the Rust `unicode-width` crate, version 0.2.3:
+
+    unicode-width — determine displayed width of `char` and
+    `str` types according to Unicode Standard Annex #11
+    Copyright (c) 2012-2026 The Rust Project Developers
+    https://github.com/unicode-rs/unicode-width
+    Licensed under MIT OR Apache-2.0
+
+Width rules, per-codepoint width/state tables (Unicode
+18.0.0, generated into src/tables.blood by
+tools/generate_tables.py from that crate's data) and test
+vectors were ported from that crate's documentation, tables
+and test suite, with attribution. The Blood implementation,
+range-table format and sequence state machine were written
+for Blood. Known limits (font-dependent rendering, Brahmic
+shaping, no grapheme segmentation or normalization) are
+documented in README.md.
