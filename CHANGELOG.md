@@ -3,6 +3,30 @@
 All notable changes to blood-unicode-width are documented here.
 The format follows Keep a Changelog, and versions follow SemVer.
 
+## [0.1.1] - 2026-12-29
+
+### Added
+
+- `codepoints_width` / `codepoints_width_cjk`, mirroring
+  Rust's `char_iter_width` / `char_iter_width_cjk` for a
+  `Vec<u64>` of codepoints (non-scalars count 1 column).
+- `pad_end` / `pad_start` and `_cjk` variants (Blood
+  additions, no Rust equivalent): space-pad to a column count
+  measured by displayed width, never truncating. The example
+  now uses them instead of its own pad helper.
+
+### Fixed
+
+- CI: commit `package.lock` (zero dependencies) so the
+  `blood pkg fetch` step no longer fails on a missing
+  lockfile; the v0.1.0 CI run was red for exactly this reason.
+- `tools/generate_tables.py` validates the extraction (every
+  scalar exactly once, width/state/flag ranges) before
+  writing, writes atomically, and gains a `--check` mode that
+  fails when the committed tables are stale.
+- Docs: README/CONTRIBUTING no longer claim a star-gate merge
+  check that does not exist.
+
 ## [0.1.0] - 2026-12-29
 
 ### Added
@@ -27,8 +51,9 @@ The format follows Keep a Changelog, and versions follow SemVer.
   scalar value, and identical totals over 20,000 deterministic
   sequence-fuzz strings.
 - Single characters are passed as codepoints (`u64`);
-  non-scalar codepoints return `.None`. Rust's
-  `char_iter_width` helpers are not ported.
+  non-scalar codepoints return `.None`. (Rust's
+  `char_iter_width` helpers were added in 0.1.1 as
+  `codepoints_width`.)
 - Computed width is a column estimate: complex Brahmic
   shaping (including some Bangla conjuncts) can render
   differently, exactly as documented for the Rust crate.

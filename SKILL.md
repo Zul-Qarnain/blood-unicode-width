@@ -1,6 +1,6 @@
 ---
 name: blood-unicode-width
-description: Displayed column width of Unicode text in Blood — unicode_width.str_width / str_width_cjk for strings, char_width / char_width_cjk for one codepoint (Option, None for controls), unicode_version. Use when a Blood program aligns terminal tables, pads mixed English/Bangla/CJK/emoji text, truncates by columns, or needs East Asian wide, combining-mark, emoji-sequence or ambiguous-CJK width rules.
+description: Displayed column width of Unicode text in Blood — unicode_width.str_width / str_width_cjk for strings, char_width / char_width_cjk for one codepoint (Option, None for controls), codepoints_width for codepoint vectors, pad_end/pad_start by displayed width, unicode_version. Use when a Blood program aligns terminal tables, pads mixed English/Bangla/CJK/emoji text, truncates by columns, or needs East Asian wide, combining-mark, emoji-sequence or ambiguous-CJK width rules.
 ---
 
 # blood-unicode-width
@@ -13,7 +13,7 @@ Port of Rust unicode-width 0.2.3 semantics and tables
 ## Install
 
 ```sh
-blood pkg add github:Zul-Qarnain/blood-unicode-width@v0.1.0 --name unicode_width
+blood pkg add github:Zul-Qarnain/blood-unicode-width@v0.1.1 --name unicode_width
 blood pkg lock
 ```
 
@@ -35,6 +35,9 @@ unicode_width.char_width(0x0301)        // .Some(0)
 unicode_width.char_width(0x000A)        // .None, control
 unicode_width.char_width_cjk(0x00B7)    // .Some(2)
 unicode_width.unicode_version()         // (18, 0, 0)
+unicode_width.codepoints_width([0x4F60, 0x597D])  // 4, char_iter_width
+unicode_width.pad_end("ঢাকা", 6)          // "ঢাকা    ", pad by width
+unicode_width.pad_start("42", 5)        // "   42"
 ```
 
 ## Rules an agent must not get wrong

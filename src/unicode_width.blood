@@ -14,7 +14,11 @@ namespace unicode_width
 //   UnicodeWidthChar::width_cjk -> char_width_cjk(cp)
 //   UnicodeWidthStr::width      -> str_width(s)
 //   UnicodeWidthStr::width_cjk  -> str_width_cjk(s)
+//   char_iter_width(iter)       -> codepoints_width(cps)
+//   char_iter_width_cjk(iter)   -> codepoints_width_cjk(cps)
 //   UNICODE_VERSION             -> unicode_version()
+// pad_end / pad_start (and _cjk variants) are Blood additions
+// for the table-alignment use case; Rust has no equivalent.
 // Blood has no char type in this API surface, so single characters
 // are passed as codepoints (u64). A codepoint that is not a
 // Unicode scalar value (surrogate or above U+10FFFF) returns
@@ -482,11 +486,7 @@ fn width_in_str(cp: u64, next_state: u64, cjk: bool) -> (i64, u64) {
     (found.0.to_i64(), found.1)
 }
 
-fn str_width_in(s: str, cjk: bool) -> u64 {
-    let cps = Vec.new<u64>()
-    for c in s.chars() {
-        cps.push(c.to_u64())
-    }
+priv fn codepoints_width_in(cps: Vec<u64>, cjk: bool) -> u64 {
     let total: i64 = 0
     let state: u64 = ST_DEFAULT
     let i = cps.len()
@@ -498,6 +498,14 @@ fn str_width_in(s: str, cjk: bool) -> u64 {
         state = step.1
     }
     if total < 0 { 0 } else { total.to_u64() }
+}
+
+fn str_width_in(s: str, cjk: bool) -> u64 {
+    let cps = Vec.new<u64>()
+    for c in s.chars() {
+        cps.push(c.to_u64())
+    }
+    codepoints_width_in(cps, cjk)
 }
 
 /// Displayed width of a string, in columns. Ambiguous-width
@@ -519,4 +527,72 @@ pub fn str_width(s: str) -> u64 {
 /// `str_width_cjk("·")` is 2 where `str_width` gives 1.
 pub fn str_width_cjk(s: str) -> u64 {
     str_width_in(s, true)
+}
+
+/// Displayed width of a sequence of codepoints, in columns,
+/// mirroring Rust's `char_iter_width`: the same sequence rules
+/// as `str_width` (emoji ZWJ sequences, flags, keycaps and
+/// ligatures collapse; "\r\n" counts once), for text you
+/// already hold as codepoints instead of a `str`.
+///
+/// A codepoint that is not a Unicode scalar value (a surrogate
+/// or above U+10FFFF) counts as 1 column, like a control
+/// character inside a string; Rust's `char` iterator cannot
+/// contain one. `codepoints_width([0x4F60, 0x597D])` is 4.
+pub fn codepoints_width(cps: Vec<u64>) -> u64 {
+    codepoints_width_in(cps, false)
+}
+
+/// Like `codepoints_width`, but ambiguous-width characters
+/// count as 2 columns (CJK context), mirroring Rust's
+/// `char_iter_width_cjk`.
+pub fn codepoints_width_cjk(cps: Vec<u64>) -> u64 {
+    codepoints_width_in(cps, true)
+}
+
+priv fn pad_in(s: str, columns: u64, cjk: bool, at_start: bool) -> str {
+    let width = str_width_in(s, cjk)
+    if width >= columns {
+        return s.clone()
+    }
+    let padding = ""
+    for _i in 0..(columns - width) {
+        padding.push(" ")
+    }
+    if at_start {
+        padding.push(s)
+        padding
+    } else {
+        let out = s.clone()
+        out.push(padding)
+        out
+    }
+}
+
+/// Pad `s` with spaces on the right until it occupies at
+/// least `columns` terminal columns, measured by `str_width`.
+/// A string already at or over `columns` is returned
+/// unchanged (never truncated). Blood addition for aligning
+/// mixed English/Bangla/CJK/emoji tables; Rust has no
+/// equivalent. `pad_end("ঢাকা", 6)` is `"ঢাকা    "`.
+pub fn pad_end(s: str, columns: u64) -> str {
+    pad_in(s, columns, false, false)
+}
+
+/// Like `pad_end`, but measuring with `str_width_cjk`, so
+/// ambiguous-width characters count as 2 columns.
+pub fn pad_end_cjk(s: str, columns: u64) -> str {
+    pad_in(s, columns, true, false)
+}
+
+/// Pad `s` with spaces on the left until it occupies at
+/// least `columns` terminal columns, measured by `str_width`
+/// (right-aligning numbers and labels). Never truncates.
+pub fn pad_start(s: str, columns: u64) -> str {
+    pad_in(s, columns, false, true)
+}
+
+/// Like `pad_start`, but measuring with `str_width_cjk`.
+pub fn pad_start_cjk(s: str, columns: u64) -> str {
+    pad_in(s, columns, true, true)
 }

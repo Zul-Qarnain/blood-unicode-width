@@ -7,3 +7,4 @@
 *.o
 *.obj
 .env
+__pycache__/

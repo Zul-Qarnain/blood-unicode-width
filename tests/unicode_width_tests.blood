@@ -395,3 +395,43 @@ test "every scalar char width checksum" {
     assert sum_cjk == 1403277491797
     assert none_count == 65
 }
+
+test "codepoints width mirrors char iter" {
+    // Rust char_iter_width over the same characters must agree
+    // with str_width, including sequence collapse.
+    assert unicode_width.codepoints_width([]) == 0
+    assert unicode_width.codepoints_width([0x68, 0x69]) == 2
+    assert unicode_width.codepoints_width([0x4F60, 0x597D]) == 4
+    assert unicode_width.codepoints_width([0x1F469, 0x200D, 0x1F52C]) == 2
+    assert unicode_width.codepoints_width([0x1F1E7, 0x1F1E9]) == 2
+    assert unicode_width.codepoints_width([0x31, 0xFE0F, 0x20E3]) == 2
+    assert unicode_width.codepoints_width([0x0D, 0x0A]) == 1
+    assert unicode_width.codepoints_width([0x65, 0x0301]) == 1
+    assert unicode_width.codepoints_width([0xB7]) == 1
+    assert unicode_width.codepoints_width_cjk([0xB7]) == 2
+    assert unicode_width.codepoints_width_cjk([0x4F60, 0xB7]) == 4
+    // Non-scalar codepoints count 1, like controls in a string.
+    assert unicode_width.codepoints_width([0xD800]) == 1
+    assert unicode_width.codepoints_width([0x110000, 0x61]) == 2
+}
+
+test "pad by displayed width" {
+    assert unicode_width.pad_end("hi", 5) == "hi   "
+    assert unicode_width.pad_end("hello", 5) == "hello"
+    assert unicode_width.pad_end("hello", 3) == "hello"
+    assert unicode_width.pad_end("", 3) == "   "
+    assert unicode_width.pad_end("你好", 6) == "你好  "
+    assert unicode_width.pad_end("ঢাকা", 6) == "ঢাকা    "
+    assert unicode_width.pad_end("🇧🇩", 4) == "🇧🇩  "
+    assert unicode_width.pad_start("42", 5) == "   42"
+    assert unicode_width.pad_start("你好", 6) == "  你好"
+    assert unicode_width.pad_start("hello", 3) == "hello"
+    // Ambiguous width: 1 column normally, 2 in CJK context.
+    assert unicode_width.pad_end("·", 3) == "·  "
+    assert unicode_width.pad_end_cjk("·", 3) == "· "
+    assert unicode_width.pad_start("·", 3) == "  ·"
+    assert unicode_width.pad_start_cjk("·", 3) == " ·"
+    // Padded result really measures `columns` wide.
+    assert unicode_width.str_width(unicode_width.pad_end("ঢাকা", 10)) == 10
+    assert unicode_width.str_width(unicode_width.pad_start("👩‍🔬", 8)) == 8
+}

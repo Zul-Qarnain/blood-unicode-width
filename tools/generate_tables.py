@@ -19,6 +19,12 @@ access unless --crate-dir is given. Run from the package root:
 
     python3 tools/generate_tables.py
     python3 tools/generate_tables.py --crate-dir /path/to/unicode-width-0.2.3
+    python3 tools/generate_tables.py --check   # fail if tables.blood is stale
+
+Rows extracted from the crate are validated (every scalar value
+exactly once, widths 0..3, 16-bit state codes, known flag bits)
+before anything is written, and the output is written atomically,
+so a bad extraction can never leave a half-written tables.blood.
 """
 
 import argparse
@@ -130,6 +136,34 @@ def extract_rows(crate_dir: pathlib.Path) -> list[list[int]]:
     return [[int(x) for x in line.split()] for line in out.stdout.splitlines()]
 
 
+def validate_rows(rows):
+    """Reject a malformed extraction before it can be written.
+
+    Every Unicode scalar value must appear exactly once, in
+    order; widths must fit the 2-bit packing in tables.blood,
+    state codes the 16-bit fields, and flags the known bits.
+    Raises ValueError with the first problem found.
+    """
+    expected = [cp for cp in range(0x110000)
+                if not 0xD800 <= cp <= 0xDFFF]
+    if len(rows) != len(expected):
+        raise ValueError(
+            f"unexpected row count {len(rows)}, want {len(expected)}")
+    for row, cp in zip(rows, expected):
+        if len(row) != 6:
+            raise ValueError(f"U+{cp:04X}: want 6 fields, got {row!r}")
+        got, width, state, width_cjk, state_cjk, flags = row
+        if got != cp:
+            raise ValueError(f"row out of order: got U+{got:04X}, "
+                             f"want U+{cp:04X}")
+        if not 0 <= width <= 3 or not 0 <= width_cjk <= 3:
+            raise ValueError(f"U+{cp:04X}: width out of range {row!r}")
+        if not 0 <= state <= 0xFFFF or not 0 <= state_cjk <= 0xFFFF:
+            raise ValueError(f"U+{cp:04X}: state out of range {row!r}")
+        if flags & ~0x7F:
+            raise ValueError(f"U+{cp:04X}: unknown flag bits {row!r}")
+
+
 def width_ranges(rows):
     """Contiguous ranges of (width, info, width_cjk, info_cjk)."""
     ranges = []
@@ -201,6 +235,9 @@ def main() -> int:
                         help="extracted unicode-width crate directory")
     parser.add_argument("--output", type=pathlib.Path,
                         default=pathlib.Path(__file__).resolve().parent.parent / "src" / "tables.blood")
+    parser.add_argument("--check", action="store_true",
+                        help="do not write; exit 1 if the generated "
+                             "tables differ from --output")
     args = parser.parse_args()
 
     if args.crate_dir is not None:
@@ -216,8 +253,10 @@ def main() -> int:
             crate_dir = next(pathlib.Path(tmp).glob("unicode-width-*"))
             rows = extract_rows(crate_dir)
 
-    if len(rows) != 0x110000 - 0x800:
-        print(f"unexpected row count {len(rows)}", file=sys.stderr)
+    try:
+        validate_rows(rows)
+    except ValueError as err:
+        print(f"invalid extraction: {err}", file=sys.stderr)
         return 1
 
     lines = [
@@ -250,7 +289,20 @@ def main() -> int:
     for bit, name, comment in FLAG_TABLES:
         emit_flag_ranges(lines, name, flag_ranges(rows, bit), comment)
 
-    args.output.write_text("\n".join(lines))
+    text = "\n".join(lines)
+    if args.check:
+        current = args.output.read_text() if args.output.exists() else ""
+        if current != text:
+            print(f"{args.output} is stale; rerun without --check",
+                  file=sys.stderr)
+            return 1
+        print(f"{args.output} is up to date "
+              f"({len(width_ranges(rows))} width ranges)")
+        return 0
+    # Atomic write: never leave a half-written tables.blood.
+    tmp = args.output.with_suffix(".blood.tmp")
+    tmp.write_text(text)
+    tmp.replace(args.output)
     print(f"wrote {args.output} ({len(width_ranges(rows))} width ranges)")
     return 0
 

@@ -3,7 +3,7 @@
 [![CI](https://github.com/Zul-Qarnain/blood-unicode-width/actions/workflows/ci.yml/badge.svg)](https://github.com/Zul-Qarnain/blood-unicode-width/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Blood 0.0.26](https://img.shields.io/badge/Blood-0.0.26-red.svg)](https://github.com/anomalyco/blood)
-[![Tests](https://img.shields.io/badge/tests-28%20offline-brightgreen.svg)](#develop)
+[![Tests](https://img.shields.io/badge/tests-30%20offline-brightgreen.svg)](#develop)
 
 **Displayed width of Unicode text for
 [Blood](https://github.com/anomalyco/blood)** — how many terminal
@@ -21,7 +21,7 @@ randomness, and no dependencies.
 ## Install
 
 ```sh
-blood pkg add github:Zul-Qarnain/blood-unicode-width@v0.1.0 --name unicode_width
+blood pkg add github:Zul-Qarnain/blood-unicode-width@v0.1.1 --name unicode_width
 blood pkg lock
 ```
 
@@ -69,6 +69,10 @@ blood run unicode_width.examples.align_table.main
 | `unicode_width.str_width_cjk(s)` | `UnicodeWidthStr::width_cjk` | Ambiguous = 2 columns |
 | `unicode_width.char_width(cp)` | `UnicodeWidthChar::width` | `Option<u64>`; `.None` for controls |
 | `unicode_width.char_width_cjk(cp)` | `UnicodeWidthChar::width_cjk` | CJK ambiguous handling |
+| `unicode_width.codepoints_width(cps)` | `char_iter_width` | Width of a `Vec<u64>` of codepoints; non-scalars count 1 |
+| `unicode_width.codepoints_width_cjk(cps)` | `char_iter_width_cjk` | CJK variant |
+| `unicode_width.pad_end(s, columns)` / `pad_start(s, columns)` | — (Blood addition) | Space-pad to `columns` by displayed width; never truncates |
+| `unicode_width.pad_end_cjk` / `pad_start_cjk` | — (Blood addition) | Pad measuring with `str_width_cjk` |
 | `unicode_width.unicode_version()` | `UNICODE_VERSION` | `(18, 0, 0)` |
 
 Single characters are passed as codepoints (`u64`), since this
@@ -77,9 +81,15 @@ Unicode scalar value (a surrogate, or above U+10FFFF) returns
 `.None`; Rust's `char` type makes that question unaskable.
 
 Rust's `char_iter_width` / `char_iter_width_cjk` iterator helpers
-are not ported: collect the text into a `str` and call
-`str_width` / `str_width_cjk`, which apply the same sequence
-rules.
+are `codepoints_width` / `codepoints_width_cjk` here, taking a
+`Vec<u64>` of codepoints and applying the same sequence rules
+as `str_width`. A non-scalar codepoint in the vector counts as
+1 column, like a control character inside a string.
+
+`pad_end` / `pad_start` (and their `_cjk` variants) are Blood
+additions with no Rust equivalent, for the table-alignment use
+case in the example: they space-pad to a column count measured
+by displayed width and never truncate.
 
 ## Rules
 
@@ -170,16 +180,16 @@ blood test
 blood run unicode_width.examples.align_table.main
 ```
 
-28 offline tests: the Rust crate's own vectors plus Bangla,
+30 offline tests: the Rust crate's own vectors plus Bangla,
 emoji-sequence and edge cases, including the exhaustive
 scalar-value checksum.
 
 ## Contributing
 
-Issues and pull requests are welcome. Please **star the
-repository first** — starring is how this small project gets
-discovered, and a star-gate check blocks merging until you have.
-See [CONTRIBUTING.md](CONTRIBUTING.md).
+Issues and pull requests are welcome — see
+[CONTRIBUTING.md](CONTRIBUTING.md). Starring the repository is
+appreciated and helps discovery, but nothing blocks merging
+on it.
 
 ## License
 

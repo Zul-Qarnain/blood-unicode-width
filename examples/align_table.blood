@@ -5,24 +5,13 @@ namespace unicode_width.examples.align_table
 /// codepoint count. All data is fake. This package declares
 /// `caps: []`, so the example prints with `dbg` instead of stdio.
 /// Run: blood run unicode_width.examples.align_table.main
-fn pad(s: str, columns: u64) -> str {
-    let out = s.clone()
-    let width = unicode_width.str_width(s)
-    if width < columns {
-        for _i in 0..(columns - width) {
-            out.push(" ")
-        }
-    }
-    out
-}
-
 fn row(city: str, item: str, status: str) -> str {
     let out = "| "
-    out.push(pad(city, 10))
+    out.push(unicode_width.pad_end(city, 10))
     out.push(" | ")
-    out.push(pad(item, 12))
+    out.push(unicode_width.pad_end(item, 12))
     out.push(" | ")
-    out.push(pad(status, 8))
+    out.push(unicode_width.pad_end(status, 8))
     out.push(" |")
     out
 }
@@ -45,4 +34,11 @@ pub fn main() {
     let _ = dbg("char U+000A: ${unicode_width.char_width(0x0A)}")
     let _ = dbg("char U+00B7 cjk: ${unicode_width.char_width_cjk(0xB7)}")
     let _ = dbg("unicode version: ${unicode_width.unicode_version()}")
+    // Right-align with pad_start; CJK variants count ambiguous
+    // characters as 2 columns when measuring the padding.
+    let _ = dbg("|${unicode_width.pad_start("42", 6)}|${unicode_width.pad_start("ঢাকা", 6)}|")
+    let _ = dbg("pad_end_cjk: |${unicode_width.pad_end_cjk("·", 3)}| pad_start_cjk: |${unicode_width.pad_start_cjk("·", 3)}|")
+    // Codepoints you already hold, without building a string.
+    let cps: Vec<u64> = [0x1F469, 0x200D, 0x1F52C, 0x20, 0x4F60, 0x597D]
+    let _ = dbg("codepoints width: ${unicode_width.codepoints_width(cps)} cjk: ${unicode_width.codepoints_width_cjk([0xB7, 0xB7])}")
 }
